@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Himalayan Car Race 3D</title>
+<meta name="description" content="A 3D car race in the browser. WebGL2 shaders written from scratch, no libraries.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 8 8'%3E%3Crect width='8' height='8' fill='%23fff'/%3E%3Cpath d='M0 0h2v2H0zM4 0h2v2H4zM2 2h2v2H2zM6 2h2v2H6zM0 4h2v2H0zM4 4h2v2H4zM2 6h2v2H2zM6 6h2v2H6z'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<canvas id="view" aria-label="3D race"></canvas>
+
+<section id="hud" hidden>
+  <div class="player" id="p0">
+    <div class="top"><b id="place0"></b><span>Lap <b id="lap0"></b></span><span id="time0" class="num"></span></div>
+    <div class="wrong" id="wrong0"></div>
+    <div class="speed"><b id="speed0" class="num">0</b> km/h<div class="bar"><i id="nitro0"></i></div><small>Nitro</small></div>
+  </div>
+  <div class="player" id="p1">
+    <div class="top"><b id="place1"></b><span>Lap <b id="lap1"></b></span><span id="time1" class="num"></span></div>
+    <div class="wrong" id="wrong1"></div>
+    <div class="speed"><b id="speed1" class="num">0</b> km/h<div class="bar"><i id="nitro1"></i></div><small>Nitro</small></div>
+  </div>
+  <canvas id="map" aria-label="Map"></canvas>
+  <div id="ghost-time" class="num"></div>
+  <div id="message" aria-live="polite"></div>
+  <button id="pause-button" type="button" aria-label="Pause">II</button>
+  <div id="touch-keys">
+    <div><button data-touch="steer:-1" aria-label="Left">&#9664;</button><button data-touch="steer:1" aria-label="Right">&#9654;</button></div>
+    <div><button data-touch="brake:1">Brake</button><button data-touch="drift:1">Drift</button><button data-touch="nitro:1">Nitro</button></div>
+  </div>
+</section>
+
+<main id="menu" class="panel" hidden>
+  <h1>Himalayan Car Race</h1>
+  <p id="notice" class="warn"></p>
+  <div class="row"><span>Mode</span><div id="opt-mode" class="choices"></div></div>
+  <p id="mode-help" class="help"></p>
+  <div class="row"><span>Track</span><div id="opt-track" class="choices"></div></div>
+  <p id="own-track" class="help" hidden><button id="copy-link" type="button" class="link">Copy a link to this track</button> <button id="remove-track" type="button" class="link">Remove it</button></p>
+  <div class="row"><span>Laps</span><div id="opt-laps" class="choices"></div></div>
+  <div class="row" id="row-level"><span>Rivals</span><div id="opt-level" class="choices"></div></div>
+  <div class="row"><span>Time</span><div id="opt-light" class="choices"></div></div>
+  <div class="row"><span>Weather</span><div id="opt-rain" class="choices"></div></div>
+  <button id="start" type="button" class="main">Start race</button>
+  <div class="two-buttons">
+    <button id="open-steps" type="button">How it is drawn</button>
+    <button id="open-editor" type="button">Draw a track</button>
+  </div>
+  <div id="keys-one" class="keys"><kbd>W A S D</kbd> or arrows drive, <kbd>Space</kbd> drift, <kbd>F</kbd> nitro, <kbd>C</kbd> camera, <kbd>P</kbd> pause, <kbd>R</kbd> restart, <kbd>M</kbd> sound. Drifting and momos fill your nitro.</div>
+  <div id="keys-two" class="keys" hidden>Player 1: <kbd>W A S D</kbd>, <kbd>Space</kbd> drift, <kbd>F</kbd> nitro. Player 2: arrows, <kbd>/</kbd> drift, <kbd>.</kbd> nitro. Drifting and momos fill your nitro.</div>
+  <details>
+    <summary>Picture quality: <b id="quality-now"></b></summary>
+    <div id="opt-quality" class="choices"></div>
+    <p class="help">Graphics card in use: <b id="gpu"></b></p>
+    <p class="help">Laptop with a faster card? In Windows, open Settings, System, Display, Graphics, choose your browser, set High performance, then restart the browser.</p>
+  </details>
+  <p class="help">Best lap here: <b id="best" class="num"></b></p>
+</main>
+
+<section id="steps" class="panel wide" hidden>
+  <div id="step-list" class="choices"></div>
+  <h2 id="step-title"></h2>
+  <p id="step-text"></p>
+  <button id="close-steps" type="button">Back to menu</button>
+</section>
+
+<section id="pause" class="panel middle" hidden>
+  <h2>Paused</h2>
+  <button id="resume" type="button" class="main">Continue</button>
+  <button id="restart" type="button">Restart</button>
+  <button id="quit" type="button">Menu</button>
+</section>
+
+<section id="results" class="panel middle" hidden>
+  <h2 id="result-title"></h2>
+  <table><thead><tr><th></th><th>Driver</th><th>Time</th><th>Best lap</th></tr></thead><tbody id="result-rows"></tbody></table>
+  <button id="again" type="button" class="main">Race again</button>
+  <button id="results-menu" type="button">Menu</button>
+</section>
+
+<section id="editor" hidden>
+  <header>
+    <h2>Draw a track</h2>
+    <label>Name <input id="track-name" maxlength="24" value="My track" autocomplete="off"></label>
+    <button id="undo" type="button">Undo</button><button id="clear" type="button">Clear</button><button id="example" type="button">Start from an example</button>
+    <button id="close-editor" type="button">Cancel</button><button id="save-track" type="button" class="main">Save and use</button>
+  </header>
+  <p>Click to add points. Drag to move them. Right click removes one. The yellow point is the start. <b id="editor-status"></b></p>
+  <canvas id="page"></canvas>
+</section>
+
+<section id="failed" class="panel middle" hidden>
+  <h2>The 3D view could not start</h2>
+  <p id="failed-text"></p>
+  <p>Try a newer Chrome, Edge or Firefox, and check that graphics acceleration is on in the browser settings.</p>
+</section>
+
+<script src="js/math.js"></script>
+<script src="js/track.js"></script>
+<script src="js/car.js"></script>
+<script src="js/race.js"></script>
+<script src="js/models.js"></script>
+<script src="js/shaders.js"></script>
+<script src="js/renderer.js"></script>
+<script src="js/sound.js"></script>
+<script src="js/editor.js"></script>
+<script src="js/game.js"></script>
+</body>
+</html>
